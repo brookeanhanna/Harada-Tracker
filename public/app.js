@@ -685,7 +685,7 @@ function edit(h, f, name = '', pillarIdx = null) {
   const opts = `<option value="">None</option>` + pillars
     .map((p, i) => `<option value="${i}">${esc(p.name || 'Pillar ' + (i + 1))}</option>`)
     .join('');
-  sheet(`<h2>${h ? 'Edit goal' : 'New goal'}</h2><label>Goal<input id="n" value="${esc(h ? h.name : name)}"></label><label>How often<select id="f"><option value="d">Daily (comes back every day)</option><option value="w">Weekly (comes back every week)</option><option value="m">Monthly (comes back every month)</option><option value="y">Yearly (stays all year)</option></select></label><label>Pillar<select id="p">${opts}</select></label><label>Checklist, one step per line<textarea id="s" rows="4" placeholder="Put on shoes&#10;Step outside">${esc(h ? h.steps.join('\n') : '')}</textarea></label>${h ? '<p><button id="rm">Remove goal</button></p>' : ''}`, 'Save goal', () => {
+  sheet(`<h2>${h ? 'Edit goal' : 'New goal'}</h2><label>Goal<input id="n" value="${esc(h ? h.name : name)}"></label><label>How often<select id="f"><option value="d">Daily (comes back every day)</option><option value="w">Weekly (comes back every week)</option><option value="m">Monthly (comes back every month)</option><option value="y">Yearly (stays all year)</option></select></label><label>Pillar<select id="p">${opts}</select></label><label>Checklist, one step per line<textarea id="s" rows="4" placeholder="Put on shoes&#10;Step outside">${esc(h ? h.steps.join('\n') : '')}</textarea></label>${h ? '<p><button type="button" class="danger" id="rm">Remove goal</button></p>' : ''}`, 'Save goal', () => {
     const v = $('#n').value.trim(); if (!v) return false;
     const o = h || { id: 'h' + Date.now().toString(36) };
     o.name = v;
@@ -698,7 +698,20 @@ function edit(h, f, name = '', pillarIdx = null) {
   $('#f').value = h ? h.f : f;
   const curP = h ? h.pillar : pillarIdx;
   $('#p').value = curP == null ? '' : String(curP);
-  if (h) $('#rm').onclick = e => { if (e.target.dataset.sure) { h.off = Date.now(); save(sk()); $('#dlg').close(); render(); } else { e.target.dataset.sure = 1; e.target.textContent = 'Tap again to remove'; } };
+  if (h) $('#rm').onclick = e => {
+    if (e.target.dataset.sure) {
+      const setupDoc = S();
+      const idx = setupDoc.habits.findIndex(x => x.id === h.id);
+      if (idx !== -1) setupDoc.habits.splice(idx, 1);
+      delete open[h.id];
+      save(sk());
+      $('#dlg').close();
+      render();
+    } else {
+      e.target.dataset.sure = 1;
+      e.target.textContent = 'Tap again to remove';
+    }
+  };
 }
 function go(h) {
   const [k, id] = keyOf(h), d = doc(k), log = d.logs[id];

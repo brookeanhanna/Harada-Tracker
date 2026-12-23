@@ -125,6 +125,11 @@ button{border-radius:22px 18px 24px 16px}
   padding: 4px 10px;
   font-size: .8rem;
 }
+button.danger {
+  background: #b9382f;
+  border-color: #992b23;
+  color: #fff;
+}
 @media print {
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body { background: #fff !important; color: #1d201d !important; }
