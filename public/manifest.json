@@ -1,0 +1,18 @@
+{
+  "name": "Harada Tracker",
+  "short_name": "Harada",
+  "description": "Harada Method goal grid, habit tracker, streaks, and daily reflections.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#e9e3d5",
+  "theme_color": "#4d5d43",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

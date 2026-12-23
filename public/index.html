@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Harada tracker</title>
+<meta name="theme-color" content="#4d5d43">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Harada">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="claude:search" content="A phone habit and goal tracker for the Harada method. Enter your grid, check off daily, weekly, monthly and yearly habits with step checklists, and rate motivation before and feeling after.">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600&family=Shippori+Mincho:wght@600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main>
+<div class="topbar">
+  <div id="msg">Loading your tracker…</div>
+  <div class="row">
+    <button id="pdfBtn">Export PDF</button>
+    <button id="authBtn" hidden>Sign in</button>
+  </div>
+</div>
+  <div id="view"></div>
+</main>
+<nav id="nav"></nav>
+<dialog id="dlg"></dialog>
+
+<script type="module" src="app.js"></script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
