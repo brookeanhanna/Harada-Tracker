@@ -16,6 +16,47 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <body>
+  <div id="authScreen" class="auth-screen" hidden>
+    <div class="auth-card">
+      <p class="auth-eyebrow">Harada Method PWA</p>
+      <h1 id="authTitle">Sign in</h1>
+      <p class="mute" id="authSubtitle">Sync your grid, daily habits, and reflections across devices.</p>
+
+      <div class="auth-tabs" role="tablist">
+        <button type="button" class="auth-tab active" data-auth-mode="login">Sign in</button>
+        <button type="button" class="auth-tab" data-auth-mode="signup">Create account</button>
+      </div>
+
+      <form id="authForm" class="auth-form" novalidate>
+        <label>
+          Email
+          <input id="authEmail" type="email" autocomplete="email" required placeholder="you@example.com" />
+        </label>
+        <label>
+          Password
+          <input id="authPassword" type="password" autocomplete="current-password" required placeholder="••••••••" />
+        </label>
+        <div class="auth-actions">
+          <button type="button" id="authResetBtn" class="auth-link">Forgot password?</button>
+        </div>
+        <button type="submit" id="authSubmitBtn" class="auth-primary">Sign in</button>
+      </form>
+
+      <div class="auth-divider"><span>or</span></div>
+
+      <!-- <button type="button" id="googleSignInBtn" class="auth-secondary">Continue with Google</button> -->
+      <button type="button" id="guestContinueBtn" class="auth-link auth-guest">Use without an account (local only)</button>
+
+      <p id="authError" class="auth-error" role="alert" aria-live="polite"></p>
+    </div>
+  </div>
+
+  <main>
+    <!-- your existing .topbar and #view stay untouched -->
+  </main>
+  <nav id="nav"></nav>
+  <dialog id="dlg"></dialog>
 <main>
 <div class="topbar">
   <div id="msg">Loading your tracker…</div>

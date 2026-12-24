@@ -4,14 +4,17 @@ import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
-  signOut
+  sendPasswordResetEmail,
+  GoogleAuthProvider,
+  signInWithPopup,
+  signOut,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
   getFirestore,
   collection,
   doc as fsDoc,
   getDocs,
-  setDoc
+  setDoc,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const FIREBASE_CONFIG = {
@@ -20,22 +23,22 @@ const FIREBASE_CONFIG = {
   projectId: "harada-tracker-16100",
   storageBucket: "harada-tracker-16100.firebasestorage.app",
   messagingSenderId: "202204460954",
-  appId: "1:202204460954:web:513a49bca52d9b1a07ac23"
+  appId: "1:202204460954:web:513a49bca52d9b1a07ac23",
 };
 
 const THEME_KEY = "harada_theme";
-
 const $ = (s) => document.querySelector(s);
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
+const esc = (s) =>
+  String(s ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
 const pad = (n) => String(n).padStart(2, "0");
-
 const blank = () => ({
   goal: "",
   pillars: Array.from({ length: 8 }, () => ({ name: "", actions: [] })),
-  habits: []
+  habits: [],
 });
 
 let data = { setup: blank() };
+let fbApp = null;
 let fbAuth = null;
 let fbDb = null;
 let currentUser = null;
@@ -46,21 +49,22 @@ let pillar = null;
 let open = {};
 let pillarFilter = "all";
 
+let authMode = "login"; // "login" | "signup"
+let allowLocalGuest = false;
+let authListenersBound = false;
+
 const Y = () => date.getFullYear();
 const mk = (d = date) => "m-" + d.getFullYear() + "-" + pad(d.getMonth() + 1);
 const yk = (d = date) => "y-" + d.getFullYear();
-
 const weekStart = (d = date) => {
   const s = new Date(d.getFullYear(), d.getMonth(), d.getDate());
   s.setDate(s.getDate() - s.getDay());
   return s;
 };
-
 const wk = (d = date) => {
   const s = weekStart(d);
   return "w-" + s.getFullYear() + "-" + pad(s.getMonth() + 1) + "-" + pad(s.getDate());
 };
-
 const weekRangeLabel = (d = date) => {
   const s = weekStart(d);
   const e = new Date(s);
@@ -75,26 +79,25 @@ const weekRangeLabel = (d = date) => {
 
 const doc = (k) =>
   data[k] || (data[k] = { done: {}, checks: {}, logs: {}, reflections: {}, skipDays: {} });
-
 const keyOf = (h) =>
-  h.f === "d" ? [mk(), date.getDate() + "|" + h.id] :
-  h.f === "w" ? [wk(), "w|" + h.id] :
-  h.f === "m" ? [mk(), "m|" + h.id] :
-  [yk(), "y|" + h.id];
-
+  h.f === "d"
+    ? [mk(), date.getDate() + "|" + h.id]
+    : h.f === "w"
+    ? [wk(), "w|" + h.id]
+    : h.f === "m"
+    ? [mk(), "m|" + h.id]
+    : [yk(), "y|" + h.id];
 const sk = (y = Y()) => (y === 2026 ? "setup" : "setup-" + y);
 const S = (y = Y()) => data[sk(y)] || (data[sk(y)] = blank());
-const used = (s) => Boolean(s && (s.goal || s.habits.length || s.pillars.some((p) => p.name)));
+const used = (s) =>
+  Boolean(s && (s.goal || s.habits.length || s.pillars.some((p) => p.name)));
 
-/* --------------------------------------------------------------------------
-   Theme Toggle (Segmented Sun/Moon Pill)
-   -------------------------------------------------------------------------- */
+/* Theme Toggle */
 function getSystemTheme() {
   return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
     ? "dark"
     : "light";
 }
-
 function getEffectiveTheme() {
   try {
     const saved = localStorage.getItem(THEME_KEY);
@@ -102,7 +105,6 @@ function getEffectiveTheme() {
   } catch {}
   return getSystemTheme();
 }
-
 function applyTheme(theme) {
   const root = document.documentElement;
   if (theme === "light" || theme === "dark") {
@@ -115,7 +117,6 @@ function applyTheme(theme) {
   }
   updateThemeControl();
 }
-
 function updateThemeControl() {
   const current = getEffectiveTheme();
   const wrap = document.querySelector(".theme-switch");
@@ -125,7 +126,6 @@ function updateThemeControl() {
     btn.setAttribute("aria-pressed", String(active));
   });
 }
-
 function initTheme() {
   let saved = null;
   try {
@@ -135,13 +135,9 @@ function initTheme() {
     document.documentElement.dataset.theme = saved;
   }
   updateThemeControl();
-
   document.querySelectorAll("[data-theme-choice]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      applyTheme(btn.dataset.themeChoice);
-    });
+    btn.addEventListener("click", () => applyTheme(btn.dataset.themeChoice));
   });
-
   if (window.matchMedia) {
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
     mq.addEventListener?.("change", () => {
@@ -150,11 +146,8 @@ function initTheme() {
   }
 }
 
-/* --------------------------------------------------------------------------
-   Persistence & Firebase Auth
-   -------------------------------------------------------------------------- */
+/* Persistence & Firebase Auth */
 let queue = Promise.resolve();
-
 function save(k) {
   if (!ready) return;
   const v = JSON.parse(JSON.stringify(doc(k)));
@@ -175,7 +168,6 @@ function save(k) {
     }
   }
 }
-
 async function loadCloudData(uid) {
   const fresh = { setup: blank() };
   const snap = await getDocs(collection(fbDb, "users", uid, "harada"));
@@ -184,13 +176,180 @@ async function loadCloudData(uid) {
   });
   data = fresh;
 }
-
 function loadLocalData() {
   data = { setup: blank() };
   try {
     Object.assign(data, JSON.parse(localStorage.getItem("harada") || "{}"));
   } catch {}
 }
+
+function setAuthMode(mode) {
+  authMode = mode;
+  const isSignup = mode === "signup";
+  const title = $("#authTitle");
+  const submit = $("#authSubmitBtn");
+  const pass = $("#authPassword");
+  const reset = $("#authResetBtn");
+  const err = $("#authError");
+  if (err) err.textContent = "";
+  if (title) title.textContent = isSignup ? "Create account" : "Sign in";
+  if (submit) submit.textContent = isSignup ? "Create account" : "Sign in";
+  if (pass) pass.autocomplete = isSignup ? "new-password" : "current-password";
+  if (reset) reset.hidden = isSignup;
+  document.querySelectorAll(".auth-tab").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.authMode === mode);
+  });
+}
+
+function showAuthScreen(show) {
+  const screen = $("#authScreen");
+  if (screen) screen.hidden = !show;
+  document.body.classList.toggle("auth-locked", Boolean(show));
+}
+
+function formatAuthError(err) {
+  switch (err?.code) {
+    case "auth/invalid-credential":
+    case "auth/wrong-password":
+      return "Wrong email or password. Click \"Forgot password?\" below to reset it.";
+    case "auth/user-not-found":
+      return "No account found with that email.";
+    case "auth/email-already-in-use":
+      return "An account with that email already exists. Try signing in.";
+    case "auth/weak-password":
+      return "Password should be at least 6 characters.";
+    case "auth/invalid-email":
+      return "Enter a valid email address.";
+    case "auth/too-many-requests":
+      return "Too many attempts. Wait a moment or reset your password.";
+    case "auth/popup-closed-by-user":
+      return "Sign-in was canceled.";
+    default:
+      return err?.message?.replace(/^Firebase:\s*/i, "") || "Something went wrong signing in.";
+  }
+}
+
+function bindAuthScreen() {
+  if (authListenersBound) return;
+  authListenersBound = true;
+
+  const form = $("#authForm");
+  const emailEl = $("#authEmail");
+  const passEl = $("#authPassword");
+  const submitBtn = $("#authSubmitBtn");
+  const resetBtn = $("#authResetBtn");
+  const googleBtn = $("#googleSignInBtn");
+  const guestBtn = $("#guestContinueBtn");
+  const errEl = $("#authError");
+
+  document.querySelectorAll(".auth-tab").forEach((btn) => {
+    btn.addEventListener("click", () => setAuthMode(btn.dataset.authMode));
+  });
+
+  form?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (errEl) errEl.textContent = "";
+    if (!fbAuth) {
+      if (errEl) errEl.textContent = "Firebase Auth is not initialized.";
+      return;
+    }
+
+    const email = emailEl?.value.trim() || "";
+    const password = passEl?.value || "";
+    if (!email || !email.includes("@")) {
+      if (errEl) errEl.textContent = "Enter a valid email address.";
+      return;
+    }
+    if (!password) {
+      if (errEl) errEl.textContent = "Enter your password.";
+      return;
+    }
+
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = authMode === "signup" ? "Creating..." : "Signing in...";
+    }
+
+    try {
+      if (authMode === "signup") {
+        await createUserWithEmailAndPassword(fbAuth, email, password);
+      } else {
+        await signInWithEmailAndPassword(fbAuth, email, password);
+      }
+      if (resetBtn) resetBtn.hidden = authMode === "signup";
+    } catch (err) {
+      if (errEl) errEl.textContent = formatAuthError(err);
+      if (
+        resetBtn &&
+        authMode === "login" &&
+        (err?.code === "auth/wrong-password" ||
+          err?.code === "auth/invalid-credential" ||
+          err?.code === "auth/user-not-found")
+      ) {
+        resetBtn.hidden = false;
+      }
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = authMode === "signup" ? "Create account" : "Sign in";
+      }
+    }
+  });
+
+  resetBtn?.addEventListener("click", async () => {
+    if (errEl) errEl.textContent = "";
+    if (!fbAuth) return;
+    const email = emailEl?.value.trim() || "";
+    if (!email) {
+      if (errEl) errEl.textContent = "Type your email above first, then click Forgot password?.";
+      emailEl?.focus();
+      return;
+    }
+    resetBtn.disabled = true;
+    try {
+      await sendPasswordResetEmail(fbAuth, email);
+      if (errEl) errEl.textContent = `Password reset link sent to ${email}. Check your inbox and spam folder.`;
+    } catch (err) {
+      if (errEl) errEl.textContent = formatAuthError(err);
+    } finally {
+      resetBtn.disabled = false;
+    }
+  });
+
+  googleBtn?.addEventListener("click", async () => {
+    if (errEl) errEl.textContent = "";
+    if (!fbAuth) return;
+    try {
+      await signInWithPopup(fbAuth, new GoogleAuthProvider());
+    } catch (err) {
+      if (errEl) errEl.textContent = formatAuthError(err);
+    }
+  });
+
+  guestBtn?.addEventListener("click", () => {
+    allowLocalGuest = true;
+    loadLocalData();
+    ready = true;
+    showAuthScreen(false);
+    updateAuthUI();
+    $("#msg").textContent = "Local mode (sign in to sync)";
+    render();
+  });
+}
+
+$("#authBtn")?.addEventListener("click", async () => {
+  if (currentUser && fbAuth) {
+    allowLocalGuest = false;
+    ready = false;
+    await signOut(fbAuth);
+    setAuthMode("login");
+    showAuthScreen(true);
+  } else {
+    allowLocalGuest = false;
+    setAuthMode("login");
+    showAuthScreen(true);
+  }
+});
 
 function updateAuthUI() {
   const btn = $("#authBtn");
@@ -203,79 +362,18 @@ function updateAuthUI() {
   btn.textContent = currentUser ? "Sign out" : "Sign in";
 }
 
-function showAuthDialog(mode = "signin") {
-  const d = $("#dlg");
-  const isUp = mode === "signup";
-  d.innerHTML = `
-    <h2>${isUp ? "Create account" : "Sign in"}</h2>
-    <p class="mute">${isUp ? "Make a free account to save and sync your goals." : "Welcome back. Sign in to sync your goals."}</p>
-    <form id="authForm" novalidate>
-      <label>Email<input type="email" id="ae" autocomplete="email" placeholder="you@example.com"></label>
-      <label>Password<input type="password" id="ap" autocomplete="${isUp ? "new-password" : "current-password"}" placeholder="At least 6 characters"></label>
-      ${isUp ? '<label>Confirm password<input type="password" id="ap2" autocomplete="new-password" placeholder="Type password again"></label>' : ""}
-      <p id="aerr" class="mute auth-err"></p>
-      <div class="row">
-        <button type="button" id="no">Cancel</button>
-        <button type="submit" class="p" id="goBtn">${isUp ? "Create account" : "Sign in"}</button>
-      </div>
-    </form>
-    <p class="mute auth-swap">
-      ${isUp ? "Already have an account?" : "New here?"}
-      <button type="button" id="swap">${isUp ? "Sign in" : "Sign up"}</button>
-    </p>
-  `;
-  d.showModal();
-  $("#no").onclick = () => d.close();
-  $("#swap").onclick = () => {
-    d.close();
-    showAuthDialog(isUp ? "signin" : "signup");
-  };
-  $("#authForm").onsubmit = async (e) => {
-    e.preventDefault();
-    const email = $("#ae").value.trim();
-    const pass = $("#ap").value;
-    const errEl = $("#aerr");
-    const btn = $("#goBtn");
-    if (!email || !email.includes("@")) {
-      errEl.textContent = "Enter a valid email address.";
-      return;
-    }
-    if (pass.length < 6) {
-      errEl.textContent = "Password must be at least 6 characters.";
-      return;
-    }
-    if (isUp && pass !== $("#ap2").value) {
-      errEl.textContent = "Passwords do not match.";
-      return;
-    }
-    errEl.textContent = "";
-    btn.disabled = true;
-    btn.textContent = isUp ? "Creating..." : "Signing in...";
-    try {
-      if (isUp) await createUserWithEmailAndPassword(fbAuth, email, pass);
-      else await signInWithEmailAndPassword(fbAuth, email, pass);
-      d.close();
-    } catch (err) {
-      btn.disabled = false;
-      btn.textContent = isUp ? "Create account" : "Sign in";
-      errEl.textContent =
-        err.code === "auth/email-already-in-use"
-          ? "That email already has an account. Try signing in."
-          : err.code === "auth/invalid-credential"
-            ? "Wrong email or password."
-            : err.message.replace(/^Firebase:\s*/i, "");
-    }
-  };
-}
-
 $("#authBtn")?.addEventListener("click", () => {
-  if (currentUser) signOut(fbAuth);
-  else showAuthDialog("signin");
+  if (currentUser && fbAuth) {
+    allowLocalGuest = false;
+    signOut(fbAuth);
+  } else {
+    allowLocalGuest = false;
+    setAuthMode("login");
+    showAuthScreen(true);
+  }
 });
 
-/* --------------------------------------------------------------------------
-   PDF Backup & Print Preview
-   -------------------------------------------------------------------------- */
+/* PDF Backup & Print Preview */
 function createSimplePdf(lines) {
   const escPdf = (s) =>
     String(s)
@@ -305,7 +403,6 @@ function createSimplePdf(lines) {
   const fontId = addObj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
   const pagesId = addObj("");
   const pageIds = [];
-
   for (const pageLines of pages) {
     const ops = ["BT", "/F1 10 Tf", "48 748 Td", "15 TL"];
     pageLines.forEach((l, idx) => {
@@ -319,7 +416,6 @@ function createSimplePdf(lines) {
     );
     pageIds.push(`${pageId} 0 R`);
   }
-
   objects[pagesId - 1] = `<< /Type /Pages /Kids [${pageIds.join(" ")}] /Count ${pageIds.length} >>`;
   const catalogId = addObj(`<< /Type /Catalog /Pages ${pagesId} 0 R >>`);
 
@@ -356,8 +452,7 @@ function downloadPdfBackup() {
     `Completion: Year ${yr.p} (${yr.c}/${yr.n}) | Month ${mr.p} (${mr.c}/${mr.n}) | Week ${wr.p} (${wr.c}/${wr.n})`,
     "",
     `Main Goal: ${s.goal || "(none)"}`,
-    "",
-    "Pillars & Actions:"
+    "Pillars & Actions:",
   ];
   s.pillars.forEach((p, i) => {
     if (p.name || p.actions?.length) {
@@ -451,7 +546,9 @@ function openPrintPreview() {
     ? `<ul class="print-list">${logs
         .map(
           (l) =>
-            `<li><b>${esc(l.name)}</b>: motivation ${l.b}/10, felt ${l.a}/10${l.note ? ` "${esc(l.note)}"` : ""}</li>`
+            `<li><b>${esc(l.name)}</b>: motivation ${l.b}/10, felt ${l.a}/10${
+              l.note ? ` "${esc(l.note)}"` : ""
+            }</li>`
         )
         .join("")}</ul>`
     : '<p class="mute">No before/after logs for this month.</p>';
@@ -488,43 +585,52 @@ function openPrintPreview() {
       <h2>Yearly Habits</h2>${fmtHabits("y", "Yearly")}
       <h2>Logged Reflections (${date.toLocaleDateString(undefined, { month: "long", year: "numeric" })})</h2>
       ${logsHtml}
-    </div>
-  `;
+    </div>`;
   $("#downloadPdfBtn").onclick = downloadPdfBackup;
   $("#closePrintBtn").onclick = () => {
     container.className = "";
     container.innerHTML = "";
   };
 }
-
 $("#pdfBtn")?.addEventListener("click", openPrintPreview);
 
-/* --------------------------------------------------------------------------
-   Initialization & Habit Helpers
-   -------------------------------------------------------------------------- */
+/* Initialization & Habit Helpers */
 async function init() {
+  bindAuthScreen();
   if (FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.projectId) {
     try {
-      const app = initializeApp(FIREBASE_CONFIG);
-      fbAuth = getAuth(app);
-      fbDb = getFirestore(app);
+      fbApp = initializeApp(FIREBASE_CONFIG);
+      fbAuth = getAuth(fbApp);
+      fbDb = getFirestore(fbApp);
       onAuthStateChanged(fbAuth, async (user) => {
-        currentUser = user;
-        updateAuthUI();
-        if (user) {
-          $("#msg").textContent = "Loading cloud data...";
-          try {
-            await loadCloudData(user.uid);
-            $("#msg").textContent = "Synced as " + user.email;
-          } catch {
-            $("#msg").textContent = "Error loading cloud data.";
+          currentUser = user;
+          updateAuthUI();
+          if (user) {
+            allowLocalGuest = false;
+            showAuthScreen(false);
+            $("#msg").textContent = "Loading cloud data…";
+            try {
+              await loadCloudData(user.uid);
+              $("#msg").textContent = "Synced as " + user.email;
+            } catch {
+              $("#msg").textContent = "Error loading cloud data.";
+            }
+            ready = true;
+            render();
+          } else {
+            ready = false;
+            data = { setup: blank() };
+            if (!allowLocalGuest) {
+              setAuthMode("login");
+              showAuthScreen(true);
+              $("#msg").textContent = "Sign in to sync";
+            } else {
+              loadLocalData();
+              ready = true;
+              $("#msg").textContent = "Local mode (sign in to sync)";
+              render();
+            }
           }
-        } else {
-          loadLocalData();
-          $("#msg").textContent = "Local mode (sign in to sync)";
-        }
-        ready = true;
-        render();
       });
       return;
     } catch {
@@ -557,6 +663,7 @@ function item(h) {
   const actionLabel = !log ? "Start" : log.a == null ? "Finish" : "Restart";
   const stepCount = Array.isArray(h.steps) ? h.steps.length : 0;
   const checkedCount = ch.length;
+
   let boxState = "";
   if (finished) {
     if (stepCount > 0) {
@@ -567,15 +674,16 @@ function item(h) {
       boxState = on ? "g" : "r";
     }
   }
+
   const st = h.f === "d" ? habitStreak(h) : 0;
   const streakBadge = st ? ` · ${st}d` : "";
   const pName = h.pillar != null ? S().pillars[h.pillar]?.name : "";
   const pillarTag = pName ? `<span class="pillar-tag">${esc(pName)}</span>` : "";
   const status = log
     ? `Motivation ${log.b}` + (log.a != null ? `, felt ${log.a}` : ", not finished")
-    : h.steps.length
-      ? `${ch.length} of ${h.steps.length} steps`
-      : "";
+    : h.steps?.length
+    ? `${ch.length} of ${h.steps.length} steps`
+    : "";
 
   return `
     <div class="item ${on ? "done" : ""}">
@@ -593,23 +701,23 @@ function item(h) {
       </div>
       ${
         open[h.id]
-          ? h.steps
+          ? (h.steps || [])
               .map(
                 (s, i) =>
-                  `<label class="step"><input type="checkbox" data-step="${i}" data-id="${esc(h.id)}" ${ch.includes(i) ? "checked" : ""} ${canEdit ? "" : "disabled"}>${esc(s)}</label>`
+                  `<label class="step"><input type="checkbox" data-step="${i}" data-id="${esc(h.id)}" ${
+                    ch.includes(i) ? "checked" : ""
+                  } ${canEdit ? "" : "disabled"}>${esc(s)}</label>`
               )
               .join("") + `<button data-a="edit" data-id="${esc(h.id)}">Edit goal</button>`
           : ""
       }
-    </div>
-  `;
+    </div>`;
 }
 
 function picker() {
   const now = new Date().getFullYear();
   const activeYear = Y();
   const ys = new Set([2026, now, now + 1, activeYear]);
-
   Object.keys(data).forEach((k) => {
     const m = k.match(/\d{4}/);
     if (!m) return;
@@ -617,7 +725,6 @@ function picker() {
     if (y < now && !yearHasData(y)) return;
     ys.add(y);
   });
-
   return `<label class="mute">Year<select id="yr">${[...ys]
     .filter((y) => y >= now || y === activeYear || yearHasData(y))
     .sort((a, b) => b - a)
@@ -633,25 +740,19 @@ function list(f) {
     ? a.map(item).join("")
     : '<p class="mute">Nothing here yet. Tap Add a goal below. You only need to add it once.</p>';
 }
-
 const head = (t) =>
   `<div class="row"><button data-a="move" data-n="-1" aria-label="Previous">&lt;</button><h1>${esc(t)}</h1><button data-a="move" data-n="1" aria-label="Next">&gt;</button></div>`;
+const add = (f) => `<button class="p" data-a="new" data-f="${esc(f)}">Add a goal</button>`;
 
-const add = (f) => `<button class="p" data-a="new" data-f="${f}">Add a goal</button>`;
-
-/* --------------------------------------------------------------------------
-   Tallies, Streaks, Holidays & Calendar States
-   -------------------------------------------------------------------------- */
+/* Tallies, Streaks, Holidays & Calendar States */
 function tally(y, m, d, f) {
   const mDoc = data["m-" + y + "-" + pad(m + 1)] || {};
   const done = mDoc.done || {};
   const checks = mDoc.checks || {};
   const dayStart = new Date(y, m, d, 0, 0, 0, 0).getTime();
-
   let c = 0;
   let partial = 0;
   let n = 0;
-
   S(y)
     .habits.filter((x) => x.f === f)
     .forEach((x) => {
@@ -660,7 +761,6 @@ function tally(y, m, d, f) {
       const hasSteps = Array.isArray(x.steps) && x.steps.length > 0;
       const checkedCount = (checks[key] || []).length;
       const activeOnDay = !x.off || x.off >= dayStart;
-
       if (on || checkedCount > 0 || activeOnDay) {
         n++;
         if (on) {
@@ -671,22 +771,18 @@ function tally(y, m, d, f) {
         }
       }
     });
-
   return { c, partial, n };
 }
 
 const mark = { g: "✓", y: "~", r: "X", "": "" };
-
 const nthWeekday = (y, m, weekday, n) => {
   const first = new Date(y, m, 1).getDay();
   return 1 + ((weekday - first + 7) % 7) + (n - 1) * 7;
 };
-
 const lastWeekday = (y, m, weekday) => {
   const last = new Date(y, m + 1, 0);
   return last.getDate() - ((last.getDay() - weekday + 7) % 7);
 };
-
 const observed = (y, m, d) => {
   const dt = new Date(y, m, d);
   const wd = dt.getDay();
@@ -694,7 +790,6 @@ const observed = (y, m, d) => {
   if (wd === 0) dt.setDate(d + 1);
   return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
 };
-
 const holidayCache = {};
 function getBankHolidays(y) {
   if (holidayCache[y]) return holidayCache[y];
@@ -710,17 +805,16 @@ function getBankHolidays(y) {
     `${y}-05-${pad(lastWeekday(y, 4, 1))}`,
     `${y}-09-${pad(nthWeekday(y, 8, 1, 1))}`,
     `${y}-10-${pad(nthWeekday(y, 9, 1, 2))}`,
-    `${y}-11-${pad(nthWeekday(y, 10, 4, 4))}`
+    `${y}-11-${pad(nthWeekday(y, 10, 4, 4))}`,
   ]);
   holidayCache[y] = s;
   return s;
 }
-
 const isBankHoliday = (y, m, d) => getBankHolidays(y).has(`${y}-${pad(m + 1)}-${pad(d)}`);
-const skipMap = (y, m) => (data["m-" + y + "-" + pad(m + 1)] && data["m-" + y + "-" + pad(m + 1)].skipDays) || {};
+const skipMap = (y, m) =>
+  (data["m-" + y + "-" + pad(m + 1)] && data["m-" + y + "-" + pad(m + 1)].skipDays) || {};
 const isSkipDay = (y, m, d) => Boolean(skipMap(y, m)[String(d)]);
 const isNeutralDay = (y, m, d) => isBankHoliday(y, m, d) || isSkipDay(y, m, d);
-
 function toggleSkipDay(d = date, reason = "Rest day") {
   const mKey = mk(d);
   const mDoc = doc(mKey);
@@ -730,7 +824,6 @@ function toggleSkipDay(d = date, reason = "Rest day") {
   else mDoc.skipDays[dayKey] = reason || "Rest day";
   save(mKey);
 }
-
 const pct = (c, n) => (n ? Math.round((c / n) * 100) + "%" : "-");
 
 function habitStreak(h, fromDate = date) {
@@ -815,34 +908,28 @@ function yearRate(y) {
 function dayState(y, m, d) {
   const mDoc = data["m-" + y + "-" + pad(m + 1)];
   if (!mDoc) return "";
-
   const done = mDoc.done || {};
   const checks = mDoc.checks || {};
   const logs = mDoc.logs || {};
   const habits = S(y).habits.filter((x) => x.f === "d");
-
   let finishedCount = 0;
   let fullCount = 0;
   let partialCount = 0;
-
   for (const h of habits) {
     const key = d + "|" + h.id;
     const log = logs[key];
-    if (!log || log.a == null) continue; // only count days where Finish was pressed
-
+    if (!log || log.a == null) continue;
     finishedCount++;
     const on = Boolean(done[key]);
     const steps = Array.isArray(h.steps) ? h.steps : [];
     const checkedCount = (checks[key] || []).length;
-
     if (steps.length > 0) {
-      if (on && checkedCount >= steps.length) fullCount++;
+      if (checkedCount >= steps.length) fullCount++;
       else if (on || checkedCount > 0) partialCount++;
-    } else {
-      if (on) fullCount++;
+    } else if (on) {
+      fullCount++;
     }
   }
-
   if (!finishedCount) return "";
   if (fullCount === finishedCount) return "g";
   if (fullCount > 0 || partialCount > 0) return "y";
@@ -853,7 +940,6 @@ function monthState(y, m) {
   const mKey = "m-" + y + "-" + pad(m + 1);
   const mDoc = data[mKey];
   if (!mDoc) return "";
-
   const done = mDoc.done || {};
   const checks = mDoc.checks || {};
   const logs = mDoc.logs || {};
@@ -861,51 +947,41 @@ function monthState(y, m) {
   const dailyHabits = habits.filter((x) => x.f === "d");
   const monthlyHabits = habits.filter((x) => x.f === "m");
   const daysInMonth = new Date(y, m + 1, 0).getDate();
-
   let finishedCount = 0;
   let fullCount = 0;
   let partialCount = 0;
-
-  // 1. Finished daily habits across the month
   for (let d = 1; d <= daysInMonth; d++) {
     for (const h of dailyHabits) {
       const key = d + "|" + h.id;
       const log = logs[key];
       if (!log || log.a == null) continue;
-
       finishedCount++;
       const on = Boolean(done[key]);
       const steps = Array.isArray(h.steps) ? h.steps : [];
       const checkedCount = (checks[key] || []).length;
-
       if (steps.length > 0) {
-        if (on && checkedCount >= steps.length) fullCount++;
+        if (checkedCount >= steps.length) fullCount++;
         else if (on || checkedCount > 0) partialCount++;
       } else if (on) {
         fullCount++;
       }
     }
   }
-
-  // 2. Finished monthly habits for this month
   for (const h of monthlyHabits) {
     const key = "m|" + h.id;
     const log = logs[key];
     if (!log || log.a == null) continue;
-
     finishedCount++;
     const on = Boolean(done[key]);
     const steps = Array.isArray(h.steps) ? h.steps : [];
     const checkedCount = (checks[key] || []).length;
-
     if (steps.length > 0) {
-      if (on && checkedCount >= steps.length) fullCount++;
+      if (checkedCount >= steps.length) fullCount++;
       else if (on || checkedCount > 0) partialCount++;
     } else if (on) {
       fullCount++;
     }
   }
-
   if (!finishedCount) return "";
   if (fullCount === finishedCount) return "g";
   if (fullCount > 0 || partialCount > 0) return "y";
@@ -918,7 +994,6 @@ function yearHasData(y) {
   if (yearDoc && Array.isArray(yearDoc.habits) && yearDoc.habits.length > 0) {
     return true;
   }
-
   const prefix = "m-" + yr + "-";
   return Object.entries(data).some(([key, docObj]) => {
     if (!key.startsWith(prefix) || !docObj || typeof docObj !== "object") {
@@ -932,9 +1007,8 @@ function yearHasData(y) {
     return hasDone || hasChecks || hasLogs || hasReflections;
   });
 }
-/* --------------------------------------------------------------------------
-   Rendering & Dialogs
-   -------------------------------------------------------------------------- */
+
+/* Rendering & Dialogs */
 function render() {
   const s = S();
   const hs = s.habits;
@@ -942,7 +1016,10 @@ function render() {
 
   if (tab === "Today") {
     const d = hs.filter(
-      (x) => x.f === "d" && shown(x) && (pillarFilter === "all" || String(x.pillar ?? "") === pillarFilter)
+      (x) =>
+        x.f === "d" &&
+        shown(x) &&
+        (pillarFilter === "all" || String(x.pillar ?? "") === pillarFilter)
     );
     const n = d.filter((x) => doc(mk()).done[keyOf(x)[1]]).length;
     const rate = d.length ? ` <b>${pct(n, d.length)}</b>` : "";
@@ -955,24 +1032,38 @@ function render() {
       ? `<div class="filter-row"><label class="mute" for="pillarFilter">Pillar</label><select id="pillarFilter"><option value="all">All pillars</option>${activePillars
           .map(
             (x) =>
-              `<option value="${x.i}" ${String(x.i) === pillarFilter ? "selected" : ""}>${esc(x.name)}</option>`
+              `<option value="${x.i}" ${String(x.i) === pillarFilter ? "selected" : ""}>${esc(
+                x.name
+              )}</option>`
           )
           .join("")}</select></div>`
       : "";
     const skipReason = skipMap(Y(), date.getMonth())[dayKey];
     const hol = isBankHoliday(Y(), date.getMonth(), date.getDate());
     const restHtml = `<div class="item rest-banner"><span class="mute">${
-      skipReason ? `Rest/skip day: <b>${esc(skipReason)}</b>` : hol ? "Bank holiday (neutral)" : "Active day"
-    }</span><button type="button" data-a="skip">${skipReason ? "Unmark rest day" : "Mark rest/skip day"}</button></div>`;
+      skipReason
+        ? `Rest/skip day: <b>${esc(skipReason)}</b>`
+        : hol
+        ? "Bank holiday (neutral)"
+        : "Active day"
+    }</span><button type="button" data-a="skip">${
+      skipReason ? "Unmark rest day" : "Mark rest/skip day"
+    }</button></div>`;
 
     h =
       head(date.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })) +
-      `<p class="mute">${d.length ? `${n} of ${d.length} done${rate}. One is enough to get moving.` : "Start small: add one goal."}</p>` +
+      `<p class="mute">${
+        d.length ? `${n} of ${d.length} done${rate}. One is enough to get moving.` : "Start small: add one goal."
+      }</p>` +
       filterHtml +
       restHtml +
       list("d") +
       add("d") +
-      `<div class="item reflection-card"><label for="dailyReflection"><b>Daily reflection</b> <span class="mute">(optional)</span></label><textarea id="dailyReflection" placeholder="What went well today? What will you adjust tomorrow?">${esc(noteVal)}</textarea><div class="mute" id="refSaved">${noteVal ? "Saved for this day." : "Saves automatically when you leave the box."}</div></div>`;
+      `<div class="item reflection-card"><label for="dailyReflection"><b>Daily reflection</b> <span class="mute">(optional)</span></label><textarea id="dailyReflection" placeholder="What went well today? What will you adjust tomorrow?">${esc(
+        noteVal
+      )}</textarea><div class="mute" id="refSaved">${
+        noteVal ? "Saved for this day." : "Saves automatically when you leave the box."
+      }</div></div>`;
   } else if (tab === "Week") {
     const ws = weekStart(date);
     const wr = weekRate(ws);
@@ -1004,7 +1095,10 @@ function render() {
             })
             .join("");
           const st = habitStreak(x);
-          return `<div class="item">${esc(x.name)}<div class="mute">${c} of ${possible} days (${pct(c, possible)})${st ? ` · ${st}-day streak` : ""}</div><div class="dots">${g}</div></div>`;
+          return `<div class="item">${esc(x.name)}<div class="mute">${c} of ${possible} days (${pct(
+            c,
+            possible
+          )})${st ? ` · ${st}-day streak` : ""}</div><div class="dots">${g}</div></div>`;
         })
         .join("");
   } else if (tab === "Month") {
@@ -1029,7 +1123,10 @@ function render() {
             g += `<span class="${on ? "on" : ""}">${i}</span>`;
           }
           const st = habitStreak(x);
-          return `<div class="item">${esc(x.name)}<div class="mute">${c} days (${pct(c, days)})${st ? ` · ${st}-day streak` : ""}</div><div class="dots">${g}</div></div>`;
+          return `<div class="item">${esc(x.name)}<div class="mute">${c} days (${pct(
+            c,
+            days
+          )})${st ? ` · ${st}-day streak` : ""}</div><div class="dots">${g}</div></div>`;
         })
         .join("");
     const logs = Object.values(doc(mk()).logs).filter((x) => x.a != null);
@@ -1037,7 +1134,9 @@ function render() {
     h +=
       "<h2>Before and after</h2>" +
       (logs.length
-        ? `<p>Across ${logs.length} logged: motivation before <b>${avg("b")}</b>, feeling after <b>${avg("a")}</b>.</p>` +
+        ? `<p>Across ${logs.length} logged: motivation before <b>${avg("b")}</b>, feeling after <b>${avg(
+            "a"
+          )}</b>.</p>` +
           logs
             .filter((x) => x.note)
             .map((x) => `<p class="mute">${esc(x.name)}: ${esc(x.note)}</p>`)
@@ -1059,7 +1158,10 @@ function render() {
       `<div class="dots">${g}</div><h2>Months of ${Y()}</h2><div class="grid">` +
       Array.from({ length: 12 }, (_, i) => {
         const c = monthState(Y(), i);
-        return `<button class="${c}" data-a="mon" data-i="${i}">${new Date(2000, i, 1).toLocaleDateString(undefined, { month: "short" })} ${mark[c]}</button>`;
+        return `<button class="${c}" data-a="mon" data-i="${i}">${new Date(2000, i, 1).toLocaleDateString(
+          undefined,
+          { month: "short" }
+        )} ${mark[c]}</button>`;
       }).join("") +
       "</div>";
   } else if (tab === "Year") {
@@ -1087,12 +1189,12 @@ function render() {
   } else if (tab === "Learn") {
     h =
       `<h1>About the Harada Method</h1>` +
-      `<br / >` +
+      `<br />` +
       `<div class="item"><h2>What is it?</h2><p>The Harada Method is a goal-setting and self-reliance framework designed to turn one big, ambitious goal into small, repeatable daily actions. Instead of relying on sudden motivation, it builds a structured environment where you track progress honestly every day.</p></div>` +
       `<div class="item"><h2>Origins</h2><p>It was developed in Japan by <b>Takashi Harada</b>, a former track and field coach who wanted to help students at a struggling junior high school reach their potential. Over several years, his students won 13 national championships.</p><p>The method later gained global attention when baseball star <b>Shohei Ohtani</b> shared the 64-square Harada chart he filled out in high school to become the #1 draft pick in Japan.</p></div>` +
       `<div class="item"><h2>The Core Pieces</h2><ul><li><b>Main Goal:</b> One clear target at the center of your Grid.</li><li><b>8 Pillars:</b> Eight key areas (mindset, health, skill, habits, environment, etc.) that support your goal.</li><li><b>Daily Routines:</b> Concrete, repeatable habits tied to those pillars.</li><li><b>Self-Reliance:</b> Checking in on how you feel and adjusting instead of quitting on low-energy days.</li></ul></div>` +
       `<div class="item"><h2>How to Use This App</h2><ol><li><b>Build your Grid:</b> Add your main goal, 8 pillars, and daily habits.</li><li><b>Press Start:</b> Log your starting motivation (even if it's low) to unlock the checkboxes.</li><li><b>Do the work:</b> Check off sub-tasks as you go, or tap the big circle to check everything at once.</li><li><b>Press Finish:</b> Log how you feel after and lock the habit. The calendar turns <b>green</b> if everything is checked, <b>yellow</b> if some things are checked, or <b>red</b> if nothing was checked.</li><li><b>Restart if needed:</b> Hit <i>Restart</i> to clear checks and begin again.</li></ol></div>`;
-    } else {
+  } else {
     const p = pillar == null ? null : s.pillars[pillar];
     const cells = p ? p.actions : s.pillars.map((x) => x.name);
     const mid = p ? p.name || "Pillar" : s.goal || "Main goal";
@@ -1110,13 +1212,17 @@ function render() {
         ? `<p><button data-a="copy">Copy grid and goals from ${Y() - 1}</button></p>`
         : "") +
       `<h1>${p ? "Actions" : "My grid"} ${Y()}</h1>` +
-      `<p class="mute">${p ? "Tap an action to add it to a tracker. Tap the center to edit this pillar." : "Tap the center for your main goal, or a square to open a pillar."}</p>` +
+      `<p class="mute">${
+        p
+          ? "Tap an action to add it to a tracker. Tap the center to edit this pillar."
+          : "Tap the center for your main goal, or a square to open a pillar."
+      }</p>` +
       `<div class="grid">${g}</div>` +
       (p ? '<p><button data-a="back">Back to all pillars</button></p>' : "") +
       `<p>${add("d")}</p>`;
   }
 
-$("#view").innerHTML = picker() + h;
+  $("#view").innerHTML = (tab === "Learn" ? "" : picker()) + h;
   $("#nav").innerHTML = ["Today", "Week", "Month", "Year", "Calendar", "Grid", "Learn"]
     .map((t) => `<button data-a="tab" data-t="${t}" aria-current="${t === tab}">${t}</button>`)
     .join("");
@@ -1124,7 +1230,9 @@ $("#view").innerHTML = picker() + h;
 
 function sheet(html, ok, fn) {
   const d = $("#dlg");
-  d.innerHTML = `${html}<div class="row"><button type="button" id="no">Cancel</button><button type="button" class="p" id="ok">${esc(ok)}</button></div>`;
+  d.innerHTML = `${html}<div class="row"><button type="button" id="no">Cancel</button><button type="button" class="p" id="ok">${esc(
+    ok
+  )}</button></div>`;
   d.showModal();
   $("#no").onclick = () => d.close();
   $("#ok").onclick = () => {
@@ -1144,7 +1252,9 @@ function edit(h, f, name = "", pillarIdx = null) {
   const tpl = $("#tpl-goal-sheet");
   if (!tpl) {
     sheet(
-      `<h2>${h ? "Edit goal" : "New goal"}</h2><label>Goal<input id="n" value="${esc(h ? h.name : name)}"></label>`,
+      `<h2>${h ? "Edit goal" : "New goal"}</h2><label>Goal<input id="n" value="${esc(
+        h ? h.name : name
+      )}"></label>`,
       "Save goal",
       () => {
         const v = $("#n").value.trim();
@@ -1159,28 +1269,23 @@ function edit(h, f, name = "", pillarIdx = null) {
     );
     return;
   }
-
   dlg.replaceChildren(tpl.content.cloneNode(true));
   dlg.querySelector('[data-role="title"]').textContent = h ? "Edit goal" : "New goal";
-
   const nameInput = dlg.querySelector("#n");
   const freqSelect = dlg.querySelector("#f");
   const pillarSelect = dlg.querySelector("#p");
   const stepsArea = dlg.querySelector("#s");
   const removeWrap = dlg.querySelector('[data-role="remove-wrap"]');
   const rmBtn = dlg.querySelector("#rm");
-
   nameInput.value = h ? h.name : name;
   freqSelect.value = h ? h.f : f;
   stepsArea.value = h ? (h.steps || []).join("\n") : "";
-
   pillarSelect.replaceChildren(
     new Option("None", ""),
     ...S().pillars.map((p, i) => new Option(p.name || `Pillar ${i + 1}`, String(i)))
   );
   const curP = h ? h.pillar : pillarIdx;
   pillarSelect.value = curP == null ? "" : String(curP);
-
   removeWrap.hidden = !h;
   if (h && rmBtn) {
     rmBtn.onclick = () => {
@@ -1198,7 +1303,6 @@ function edit(h, f, name = "", pillarIdx = null) {
       }
     };
   }
-
   dlg.querySelector('[data-role="cancel"]').onclick = () => dlg.close();
   dlg.querySelector("form").onsubmit = (e) => {
     e.preventDefault();
@@ -1217,7 +1321,6 @@ function edit(h, f, name = "", pillarIdx = null) {
     dlg.close();
     render();
   };
-
   dlg.showModal();
 }
 
@@ -1225,7 +1328,6 @@ function go(h) {
   const [k, id] = keyOf(h);
   const d = doc(k);
   const log = d.logs[id];
-
   if (!log) {
     sheet(
       `<h2>${esc(h.name)}</h2>${range("b", "Motivation right now")}<p class="mute">Low is fine. ${
@@ -1240,7 +1342,9 @@ function go(h) {
     );
   } else if (log.a == null) {
     sheet(
-      `<h2>${esc(h.name)}</h2>${range("a", "How you feel now")}<label>Note (optional)<input id="note" value="${esc(log.note || "")}"></label>`,
+      `<h2>${esc(h.name)}</h2>${range("a", "How you feel now")}<label>Note (optional)<input id="note" value="${esc(
+        log.note || ""
+      )}"></label>`,
       "Finish",
       () => {
         log.a = +$("#a").value;
@@ -1251,7 +1355,9 @@ function go(h) {
     );
   } else {
     sheet(
-      `<h2>${esc(h.name)}</h2><p class="mute">Already finished (motivation ${log.b}/10, felt ${log.a}/10). Restart to clear checks and log a new session.</p>`,
+      `<h2>${esc(h.name)}</h2><p class="mute">Already finished (motivation ${log.b}/10, felt ${
+        log.a
+      }/10). Restart to clear checks and log a new session.</p>`,
       "Restart",
       () => {
         delete d.logs[id];
@@ -1264,16 +1370,13 @@ function go(h) {
   }
 }
 
-/* --------------------------------------------------------------------------
-   Global Event Delegation & Startup
-   -------------------------------------------------------------------------- */
+/* Global Event Delegation & Startup */
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-a]");
   if (!b || !ready) return;
   const a = b.dataset.a;
   const s = S();
   const h = s.habits.find((x) => x.id === b.dataset.id);
-
   if (a === "tab") {
     const y = Y();
     tab = b.dataset.t;
@@ -1304,15 +1407,13 @@ document.addEventListener("click", (e) => {
       toggleSkipDay(date, reason.trim() || "Rest day");
     }
   }
-if (a === "tick" && h) {
+  if (a === "tick" && h) {
     const [k, id] = keyOf(h);
     const d = doc(k);
     const log = d.logs[id];
     if (!log || log.a != null) return;
-
     const steps = Array.isArray(h.steps) ? h.steps : [];
     const nextDone = !d.done[id];
-
     if (nextDone) {
       d.done[id] = 1;
       if (steps.length) {
@@ -1349,7 +1450,9 @@ if (a === "tick" && h) {
     const i = a === "pe" ? pillar : +b.dataset.i;
     const p = s.pillars[i];
     return sheet(
-      `<label>Pillar<input id="v" value="${esc(p.name)}"></label><label>Up to 8 actions, one per line<textarea id="w" rows="8">${esc(p.actions.join("\n"))}</textarea></label>`,
+      `<label>Pillar<input id="v" value="${esc(p.name)}"></label><label>Up to 8 actions, one per line<textarea id="w" rows="8">${esc(
+        p.actions.join("\n")
+      )}</textarea></label>`,
       "Save pillar",
       () => {
         p.name = $("#v").value.trim();

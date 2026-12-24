@@ -568,7 +568,151 @@ dialog::backdrop {
 }
 
 /* ==========================================================================
-   8. PDF Preview & Print Stylesheet
+   8. Sign-In Screen
+   ========================================================================== */
+  body.auth-locked #view,
+  body.auth-locked #nav {
+    display: none;
+  }
+
+  .auth-screen {
+    min-height: 100dvh;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+  }
+
+  .auth-screen[hidden] {
+    display: none;
+  }
+
+  body.auth-locked main,
+  body.auth-locked #nav {
+    display: none;
+  }
+
+  .auth-card {
+    width: 100%;
+    max-width: 380px;
+    background: var(--card, #fff);
+    border: 1px solid rgba(0, 0, 0, 0.1);
+    border-radius: 16px;
+    padding: 24px;
+    display: grid;
+    gap: 12px;
+  }
+
+  .auth-eyebrow {
+    margin: 0;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    opacity: 0.65;
+  }
+
+  .auth-card h1 {
+    margin: 0;
+    font-size: 1.5rem;
+  }
+
+  .auth-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    background: rgba(0, 0, 0, 0.05);
+    padding: 4px;
+    border-radius: 10px;
+  }
+
+  .auth-tab {
+    border: 0;
+    background: transparent;
+    padding: 8px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+
+  .auth-tab.active {
+    background: #fff;
+    font-weight: 600;
+    color: black;
+  }
+
+  .auth-form {
+    display: grid;
+    gap: 10px;
+  }
+
+  .auth-form label {
+    display: grid;
+    gap: 4px;
+    font-size: 0.9rem;
+  }
+
+  .auth-form input {
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(0, 0, 0, 0.2);
+    font: inherit;
+  }
+
+  .auth-actions {
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .auth-primary,
+  .auth-secondary {
+    padding: 11px 14px;
+    border-radius: 10px;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .auth-primary {
+    border: 0;
+    background: var(--accent, #3f523b);
+    color: #fff;
+    font-weight: 600;
+  }
+
+  .auth-secondary {
+    border: 1px solid rgba(0, 0, 0, 0.2);
+    background: transparent;
+  }
+
+  .auth-link {
+    border: 0;
+    background: none;
+    padding: 0;
+    font: inherit;
+    font-size: 0.85rem;
+    text-decoration: underline;
+    cursor: pointer;
+    opacity: 0.8;
+  }
+
+  .auth-guest {
+    justify-self: center;
+    margin-top: 4px;
+  }
+
+  .auth-divider {
+    display: grid;
+    place-items: center;
+    font-size: 0.8rem;
+    opacity: 0.6;
+  }
+
+  .auth-error {
+    margin: 0;
+    min-height: 1.2em;
+    font-size: 0.88rem;
+    color: #b42318;
+  }
+
+/* ==========================================================================
+   9. PDF Preview & Print Stylesheet
    Targets: On-screen report preview overlay and @media print output
    ========================================================================== */
 #printReport {
