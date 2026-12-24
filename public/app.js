@@ -1084,7 +1084,15 @@ function render() {
             }).join("")}</div></div>`
         )
         .join("");
-  } else {
+  } else if (tab === "Learn") {
+    h =
+      `<h1>About the Harada Method</h1>` +
+      `<br / >` +
+      `<div class="item"><h2>What is it?</h2><p>The Harada Method is a goal-setting and self-reliance framework designed to turn one big, ambitious goal into small, repeatable daily actions. Instead of relying on sudden motivation, it builds a structured environment where you track progress honestly every day.</p></div>` +
+      `<div class="item"><h2>Origins</h2><p>It was developed in Japan by <b>Takashi Harada</b>, a former track and field coach who wanted to help students at a struggling junior high school reach their potential. Over several years, his students won 13 national championships.</p><p>The method later gained global attention when baseball star <b>Shohei Ohtani</b> shared the 64-square Harada chart he filled out in high school to become the #1 draft pick in Japan.</p></div>` +
+      `<div class="item"><h2>The Core Pieces</h2><ul><li><b>Main Goal:</b> One clear target at the center of your Grid.</li><li><b>8 Pillars:</b> Eight key areas (mindset, health, skill, habits, environment, etc.) that support your goal.</li><li><b>Daily Routines:</b> Concrete, repeatable habits tied to those pillars.</li><li><b>Self-Reliance:</b> Checking in on how you feel and adjusting instead of quitting on low-energy days.</li></ul></div>` +
+      `<div class="item"><h2>How to Use This App</h2><ol><li><b>Build your Grid:</b> Add your main goal, 8 pillars, and daily habits.</li><li><b>Press Start:</b> Log your starting motivation (even if it's low) to unlock the checkboxes.</li><li><b>Do the work:</b> Check off sub-tasks as you go, or tap the big circle to check everything at once.</li><li><b>Press Finish:</b> Log how you feel after and lock the habit. The calendar turns <b>green</b> if everything is checked, <b>yellow</b> if some things are checked, or <b>red</b> if nothing was checked.</li><li><b>Restart if needed:</b> Hit <i>Restart</i> to clear checks and begin again.</li></ol></div>`;
+    } else {
     const p = pillar == null ? null : s.pillars[pillar];
     const cells = p ? p.actions : s.pillars.map((x) => x.name);
     const mid = p ? p.name || "Pillar" : s.goal || "Main goal";
@@ -1108,8 +1116,8 @@ function render() {
       `<p>${add("d")}</p>`;
   }
 
-  $("#view").innerHTML = picker() + h;
-  $("#nav").innerHTML = ["Today", "Week", "Month", "Year", "Calendar", "Grid"]
+$("#view").innerHTML = picker() + h;
+  $("#nav").innerHTML = ["Today", "Week", "Month", "Year", "Calendar", "Grid", "Learn"]
     .map((t) => `<button data-a="tab" data-t="${t}" aria-current="${t === tab}">${t}</button>`)
     .join("");
 }

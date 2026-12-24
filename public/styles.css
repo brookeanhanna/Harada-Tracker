@@ -337,6 +337,21 @@ nav button[aria-current="true"] {
   outline-offset: 2px;
 }
 
+.item h2 {
+  margin: 0 0 6px;
+  font-size: 1rem;
+}
+
+.item ul,
+.item ol {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.item li {
+  margin-bottom: 4px;
+}
+
 /* ==========================================================================
    5. Today View: Filters, Banners, Habit Cards & Reflections
    Targets: Pillar filter, rest/skip banner, habit rows, checkboxes, checklists, diary
