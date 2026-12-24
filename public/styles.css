@@ -1,52 +1,565 @@
-:root{--bg:#e9e3d5;--card:#f8f5ec;--ink:#2e312b;--mute:#62655a;--line:#cbc3ae;--acc:#4d5d43;--on:#fff;--sun:#a9bd84;--rake:#d9d1bd;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#1d201d;--card:#2a2e29;--ink:#ece8dc;--mute:#b0b1a3;--line:#454a41;--acc:#b5c99a;--on:#1d201d;--rake:#282c27;color-scheme:dark}}
-:root[data-theme=dark]{--bg:#1d201d;--card:#2a2e29;--ink:#ece8dc;--mute:#b0b1a3;--line:#454a41;--acc:#b5c99a;--on:#1d201d;--rake:#282c27;color-scheme:dark}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Lexend,system-ui,sans-serif}
-main{max-width:520px;margin:auto;padding:16px 14px 96px}
-h1{font-size:1.45rem;margin:0}h2{font-size:1.05rem;margin:22px 0 8px}
-p{margin:6px 0}.mute{color:var(--mute);font-size:.85rem}
-button,input,select,textarea{font:inherit;color:inherit}
-button{min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:6px 12px;cursor:pointer}
-button.p{background:var(--acc);border-color:var(--acc);color:var(--on);font-weight:600}
-input,select,textarea{width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;margin:4px 0 10px}
-input[type=range]{padding:0;border:0;accent-color:var(--acc)}
-.row{display:flex;gap:8px;align-items:center;justify-content:space-between}
-.topbar{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:8px}
-.topbar button{min-height:36px;padding:4px 10px;font-size:.8rem;white-space:nowrap}
-.item{background:var(--card);border-radius:12px;padding:10px;margin-bottom:8px}
-.box{width:44px;height:44px;flex:none;font-size:1.3rem;padding:0}
-.done .box{background:var(--sun);border-color:var(--sun);color:#1d2250}
-.name{flex:1;text-align:left;border:0;background:none;padding:4px}
-label.step{display:flex;gap:10px;padding:8px 4px 8px 52px;align-items:center}
-label.step input{width:22px;height:22px;margin:0;flex:none}
-nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));z-index:2;gap:2px}
-nav button{flex:1;border:0;background:none;padding:6px 2px;font-size:.76rem}
-nav button[aria-current=true]{background:var(--acc);color:var(--on)}
-.dots{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:6px 0}
-.dots span{aspect-ratio:1;border:1px solid var(--line);border-radius:6px;display:grid;place-items:center;font-size:.72rem;text-align:center;line-height:1.1}
-.dots .on{background:var(--sun);color:#1d2250;border-color:var(--sun)}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
-.grid button{aspect-ratio:1;overflow:hidden;font-size:.75rem;padding:4px;overflow-wrap:anywhere}
-.grid .mid{background:var(--acc);color:var(--on)}
-dialog{width:min(480px,94vw);max-height:88vh;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:16px}
-dialog::backdrop{background:#0008}
-#msg{color:var(--mute);font-size:.78rem}
-body{background:repeating-radial-gradient(circle at 100% 0,var(--bg) 0 11px,var(--rake) 13px 14px,var(--bg) 16px 18px) fixed var(--bg)}
-h1,h2{font-family:'Shippori Mincho',serif}
-h1,h2,main>div>p{text-shadow:0 0 6px var(--bg),0 0 6px var(--bg)}
-.item{border:1px solid var(--line);border-radius:26px 18px 28px 20px}
-button{border-radius:22px 18px 24px 16px}
-.box{border-radius:48% 52% 45% 55%/55% 48% 52% 45%;border:2px solid var(--mute);background:var(--bg)}
-.name{border:0}
-.grid{gap:8px}.grid button{border-radius:46% 54% 42% 58%/52% 44% 56% 48%;padding:10px}
-.dots span{border-radius:50%;background:var(--card)}.dots .on{background:var(--sun)}
-.dots b{text-align:center}.dots button{aspect-ratio:1;min-height:0;min-width:0;padding:0;border-radius:50%;font-size:.75rem;line-height:1.1}
-.dots button.g,.grid button.g{background:#8fb573;color:#1c2416}.dots button.y,.grid button.y{background:#ebc95c;color:#2b2410}.dots button.r,.grid button.r{background:#dd8a77;color:#2e130d}
-.auth-err{color:#b44;min-height:1.2em}
-.auth-swap{text-align:center;margin-top:12px}
-.auth-swap button{min-height:32px;padding:2px 10px;margin-left:4px}
-#printReport { display: none; }
+/* ==========================================================================
+   1. Theme Tokens & Safe Areas
+   Targets: Light/dark color variables, system & manual theme overrides, iOS safe area
+   ========================================================================== */
+:root {
+  --bg: #e9e3d5;
+  --card: #f8f5ec;
+  --ink: #2e312b;
+  --mute: #62655a;
+  --line: #cbc3ae;
+  --acc: #4d5d43;
+  --on: #fff;
+  --sun: #a9bd84;
+  --rake: #d9d1bd;
+
+  color-scheme: light;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1d201d;
+    --card: #2a2e29;
+    --ink: #ece8dc;
+    --mute: #b0b1a3;
+    --line: #454a41;
+    --acc: #b5c99a;
+    --on: #1d201d;
+    --rake: #282c27;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #1d201d;
+  --card: #2a2e29;
+  --ink: #ece8dc;
+  --mute: #b0b1a3;
+  --line: #454a41;
+  --acc: #b5c99a;
+  --on: #1d201d;
+  --rake: #282c27;
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  --bg: #e9e3d5;
+  --card: #f8f5ec;
+  --ink: #2e312b;
+  --mute: #62655a;
+  --line: #cbc3ae;
+  --acc: #4d5d43;
+  --on: #fff;
+  --sun: #a9bd84;
+  --rake: #d9d1bd;
+  color-scheme: light;
+}
+
+/* ==========================================================================
+   2. Base & Typography
+   Targets: Box sizing, raked-sand backdrop, main container, headings, text helpers
+   ========================================================================== */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  font: 16px/1.45 Lexend, system-ui, sans-serif;
+  background:
+    repeating-radial-gradient(
+      circle at 100% 0,
+      var(--bg) 0 11px,
+      var(--rake) 13px 14px,
+      var(--bg) 16px 18px
+    )
+    fixed var(--bg);
+}
+
+main {
+  max-width: 520px;
+  margin: auto;
+  padding: 16px 14px 96px;
+}
+
+h1 {
+  font-size: 1.45rem;
+  margin: 0;
+  font-family: "Shippori Mincho", serif;
+}
+
+h2 {
+  font-size: 1.05rem;
+  margin: 22px 0 8px;
+  font-family: "Shippori Mincho", serif;
+}
+
+p {
+  margin: 6px 0;
+}
+
+h1,
+h2,
+main > div > p {
+  text-shadow: 0 0 6px var(--bg), 0 0 6px var(--bg);
+}
+
+.mute {
+  color: var(--mute);
+  font-size: 0.85rem;
+}
+
+/* ==========================================================================
+   3. Controls & Forms
+   Targets: Buttons, inputs, selects, textareas, sliders, primary/danger states
+   ========================================================================== */
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  min-height: 44px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  border-radius: 22px 18px 24px 16px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+
+button.p {
+  background: var(--acc);
+  border-color: var(--acc);
+  color: var(--on);
+  font-weight: 600;
+}
+
+button.danger {
+  background: #b9382f;
+  border-color: #992b23;
+  color: #fff;
+}
+
+input,
+select,
+textarea {
+  width: 100%;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px;
+  margin: 4px 0 10px;
+}
+
+input[type="range"] {
+  padding: 0;
+  border: 0;
+  accent-color: var(--acc);
+}
+
+.box:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+label.step input:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.box.g {
+  background: var(--green, #9cb887);
+  border-color: var(--green, #9cb887);
+  color: #fff;
+}
+
+.box.y {
+  background: var(--yellow, #d9b44a);
+  border-color: var(--yellow, #d9b44a);
+  color: #1f1f1f;
+}
+
+.box.r {
+  background: var(--red, #c9645a);
+  border-color: var(--red, #c9645a);
+  color: #fff;
+}
+
+/* Main habit checkbox when locked (before Start or after Finish) */
+.box:disabled,
+.box.g:disabled,
+.box.y:disabled,
+.box.r:disabled {
+  opacity: 0.5;
+  filter: grayscale(0.75) saturate(0.25);
+  border-style: dashed;
+  border-color: rgba(0, 0, 0, 0.25);
+  background-color: rgba(0, 0, 0, 0.06);
+  color: rgba(0, 0, 0, 0.35);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+/* Sub-task checkboxes when locked */
+label.step input[type="checkbox"]:disabled {
+  accent-color: #999;
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+/* Dim the whole sub-task row so it reads as locked at a glance */
+label.step:has(input[type="checkbox"]:disabled) {
+  color: rgba(0, 0, 0, 0.5);
+  text-decoration: line-through;
+  text-decoration-color: rgba(0, 0, 0, 0.5);
+  cursor: not-allowed;
+}
+
+/* ==========================================================================
+   4. Top Bar & Bottom Navigation
+   Targets: Status text, PDF/auth buttons, theme switch, fixed mobile tab bar
+   ========================================================================== */
+.row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.topbar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.topbar button {
+  min-height: 36px;
+  padding: 4px 10px;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+#msg {
+  color: var(--mute);
+  font-size: 0.78rem;
+}
+
+nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  gap: 2px;
+  z-index: 2;
+  background: var(--card);
+  border-top: 1px solid var(--line);
+  padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+}
+
+nav button {
+  flex: 1;
+  border: 0;
+  background: none;
+  padding: 6px 2px;
+  font-size: 0.76rem;
+}
+
+nav button[aria-current="true"] {
+  background: var(--acc);
+  color: var(--on);
+}
+
+.theme-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  padding: 2px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  isolation: isolate;
+}
+
+.theme-switch::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 32px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--acc);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  transition: transform 0.2s ease;
+  z-index: 0;
+}
+
+.theme-switch[data-active="dark"]::before {
+  transform: translateX(32px);
+}
+
+.topbar .theme-switch .theme-opt {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 28px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--mute);
+  transition: color 0.18s ease;
+}
+
+.topbar .theme-switch .theme-opt[aria-pressed="true"] {
+  background: transparent;
+  color: var(--on);
+}
+
+.theme-opt:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+
+/* ==========================================================================
+   5. Today View: Filters, Banners, Habit Cards & Reflections
+   Targets: Pillar filter, rest/skip banner, habit rows, checkboxes, checklists, diary
+   ========================================================================== */
+.filter-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 6px 0 10px;
+}
+
+.filter-row select {
+  margin: 0;
+  padding: 6px 10px;
+  min-height: 38px;
+}
+
+.rest-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+
+.rest-banner button {
+  min-height: 36px;
+  padding: 4px 10px;
+  font-size: 0.8rem;
+}
+
+.item {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 26px 18px 28px 20px;
+  padding: 10px;
+  margin-bottom: 8px;
+}
+
+.box {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  font-size: 1.3rem;
+  padding: 0;
+  border-radius: 48% 52% 45% 55% / 55% 48% 52% 45%;
+  border: 2px solid var(--mute);
+  background: var(--bg);
+}
+
+.done .box {
+  background: var(--sun);
+  border-color: var(--sun);
+  color: #1d2250;
+}
+
+.name {
+  flex: 1;
+  text-align: left;
+  border: 0;
+  background: none;
+  padding: 4px;
+}
+
+.pillar-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--mute);
+  font-size: 0.72rem;
+  vertical-align: middle;
+}
+
+label.step {
+  display: flex;
+  gap: 10px;
+  padding: 8px 4px 8px 52px;
+  align-items: center;
+}
+
+label.step input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  flex: none;
+}
+
+.reflection-card {
+  margin-top: 18px;
+}
+
+.reflection-card textarea {
+  min-height: 92px;
+  resize: vertical;
+  margin-bottom: 4px;
+}
+
+/* ==========================================================================
+   6. Harada 3x3 Grid, Calendar & Completion Dots
+   Targets: 3x3 pillar/action grid, streak dots, calendar days, status colors
+   ========================================================================== */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.grid button {
+  aspect-ratio: 1;
+  overflow: hidden;
+  font-size: 0.75rem;
+  padding: 10px;
+  overflow-wrap: anywhere;
+  border-radius: 46% 54% 42% 58% / 52% 44% 56% 48%;
+}
+
+.grid .mid {
+  background: var(--acc);
+  color: var(--on);
+}
+
+.dots {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  margin: 6px 0;
+}
+
+.dots span {
+  aspect-ratio: 1;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--card);
+  display: grid;
+  place-items: center;
+  font-size: 0.72rem;
+  text-align: center;
+  line-height: 1.1;
+}
+
+.dots .on {
+  background: var(--sun);
+  color: #1d2250;
+  border-color: var(--sun);
+}
+
+.dots b {
+  text-align: center;
+}
+
+.dots button {
+  aspect-ratio: 1;
+  min-height: 0;
+  min-width: 0;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 0.75rem;
+  line-height: 1.1;
+}
+
+.dots button.g,
+.grid button.g {
+  background: #8fb573;
+  color: #1c2416;
+}
+
+.dots button.y,
+.grid button.y {
+  background: #ebc95c;
+  color: #2b2410;
+}
+
+.dots button.r,
+.grid button.r {
+  background: #dd8a77;
+  color: #2e130d;
+}
+
+/* ==========================================================================
+   7. Dialogs & Auth Sheet
+   Targets: <dialog> modal, backdrop, auth validation & mode-switch controls
+   ========================================================================== */
+dialog {
+  width: min(480px, 94vw);
+  max-height: 88vh;
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 16px;
+}
+
+dialog::backdrop {
+  background: #0008;
+}
+
+.auth-err {
+  color: #b44;
+  min-height: 1.2em;
+}
+
+.auth-swap {
+  text-align: center;
+  margin-top: 12px;
+}
+
+.auth-swap button {
+  min-height: 32px;
+  padding: 2px 10px;
+  margin-left: 4px;
+}
+
+/* ==========================================================================
+   8. PDF Preview & Print Stylesheet
+   Targets: On-screen report preview overlay and @media print output
+   ========================================================================== */
+#printReport {
+  display: none;
+}
+
 #printReport.open {
   display: block;
   position: fixed;
@@ -57,6 +570,7 @@ button{border-radius:22px 18px 24px 16px}
   background: var(--bg);
   color: var(--ink);
 }
+
 .print-sheet {
   max-width: 720px;
   margin: 0 auto;
@@ -66,6 +580,7 @@ button{border-radius:22px 18px 24px 16px}
   border-radius: 16px;
   padding: 20px;
 }
+
 .print-bar {
   display: flex;
   align-items: center;
@@ -75,71 +590,87 @@ button{border-radius:22px 18px 24px 16px}
   padding-bottom: 10px;
   border-bottom: 1px solid var(--line);
 }
-.print-bar .actions { display: flex; gap: 8px; }
-.print-meta { color: var(--mute); font-size: .88rem; margin-bottom: 14px; }
-.print-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0 16px; }
-.print-cell { border: 1px solid var(--line); border-radius: 10px; padding: 8px; font-size: .84rem; background: var(--bg); }
-.print-cell.mid { background: var(--acc); color: var(--on); font-weight: 600; }
-.print-list { margin: 4px 0 12px; padding-left: 18px; }
-.print-list li { margin: 4px 0; }
-.print-pillar { border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin-bottom: 8px; }
-.reflection-card {
-  margin-top: 18px;
+
+.print-bar .actions {
+  display: flex;
+  gap: 8px;
 }
-.reflection-card textarea {
-  min-height: 92px;
-  resize: vertical;
-  margin-bottom: 4px;
-}
-.pillar-tag {
-  display: inline-block;
-  margin-left: 6px;
-  padding: 1px 7px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--bg);
+
+.print-meta {
   color: var(--mute);
-  font-size: .72rem;
-  vertical-align: middle;
+  font-size: 0.88rem;
+  margin-bottom: 14px;
 }
-.filter-row {
-  display: flex;
+
+.print-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
   gap: 8px;
-  align-items: center;
-  margin: 6px 0 10px;
+  margin: 8px 0 16px;
 }
-.filter-row select {
-  margin: 0;
-  padding: 6px 10px;
-  min-height: 38px;
+
+.print-cell {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px;
+  font-size: 0.84rem;
+  background: var(--bg);
 }
-.rest-banner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 8px 0 12px;
+
+.print-cell.mid {
+  background: var(--acc);
+  color: var(--on);
+  font-weight: 600;
 }
-.rest-banner button {
-  min-height: 36px;
-  padding: 4px 10px;
-  font-size: .8rem;
+
+.print-list {
+  margin: 4px 0 12px;
+  padding-left: 18px;
 }
-button.danger {
-  background: #b9382f;
-  border-color: #992b23;
-  color: #fff;
+
+.print-list li {
+  margin: 4px 0;
 }
+
+.print-pillar {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px;
+  margin-bottom: 8px;
+}
+
 @media print {
-  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  body { background: #fff !important; color: #1d201d !important; }
-  nav, dialog, .topbar, #view, .print-bar { display: none !important; }
-  #printReport, #printReport.open {
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  body {
+    background: #fff !important;
+    color: #1d201d !important;
+  }
+
+  nav,
+  dialog,
+  .topbar,
+  #view,
+  .print-bar {
+    display: none !important;
+  }
+
+  #printReport,
+  #printReport.open {
     display: block !important;
     position: static !important;
     overflow: visible !important;
     padding: 0 !important;
     background: #fff !important;
   }
-  .print-sheet { max-width: none; border: 0; padding: 0; background: #fff !important; }
+
+  .print-sheet {
+    max-width: none;
+    border: 0;
+    padding: 0;
+    background: #fff !important;
+  }
 }

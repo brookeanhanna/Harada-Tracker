@@ -20,6 +20,19 @@
 <div class="topbar">
   <div id="msg">Loading your tracker…</div>
   <div class="row">
+    <div class="theme-switch" role="group" aria-label="Color theme">
+      <button type="button" class="theme-opt" data-theme-choice="light" aria-label="Light theme" aria-pressed="false">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+        </svg>
+      </button>
+      <button type="button" class="theme-opt" data-theme-choice="dark" aria-label="Dark theme" aria-pressed="false">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+        </svg>
+      </button>
+    </div>
     <button id="pdfBtn">Export PDF</button>
     <button id="authBtn" hidden>Sign in</button>
   </div>
@@ -28,6 +41,58 @@
 </main>
 <nav id="nav"></nav>
 <dialog id="dlg"></dialog>
+
+<!-- Reusable HTML templates (not rendered until cloned in app.js) -->
+<template id="tpl-goal-sheet">
+  <form method="dialog" class="sheet">
+    <h2 data-role="title"></h2>
+    <label>Goal
+      <input id="n" type="text" required>
+    </label>
+    <label>How often
+      <select id="f">
+        <option value="d">Daily (comes back every day)</option>
+        <option value="w">Weekly (comes back every week)</option>
+        <option value="m">Monthly (comes back every month)</option>
+        <option value="y">Yearly (stays all year)</option>
+      </select>
+    </label>
+    <label>Pillar
+      <select id="p"></select>
+    </label>
+    <label>Checklist, one step per line
+      <textarea id="s" rows="4" placeholder="Put on shoes&#10;Step outside"></textarea>
+    </label>
+    <p data-role="remove-wrap" hidden>
+      <button type="button" class="danger" id="rm">Remove goal</button>
+    </p>
+    <div class="row">
+      <button type="button" data-role="cancel">Cancel</button>
+      <button type="submit" id="saveGoalBtn">Save goal</button>
+    </div>
+  </form>
+</template>
+
+<template id="tpl-reflection-card">
+  <div class="item reflection-card">
+    <label for="dailyReflection">
+      <b>Daily reflection</b> <span class="mute">(optional)</span>
+    </label>
+    <textarea id="dailyReflection" placeholder="What went well today? What will you adjust tomorrow?"></textarea>
+    <div class="mute" id="refSaved"></div>
+  </div>
+</template>
+
+<template id="tpl-auth-sheet">
+  <form method="dialog" class="sheet">
+    <h2>Sign in to sync</h2>
+    <p class="mute" data-role="auth-status"></p>
+    <div class="row">
+      <button type="button" id="googleSignInBtn">Continue with Google</button>
+      <button type="button" id="signOutBtn" hidden>Sign out</button>
+    </div>
+  </form>
+</template>
 
 <script type="module" src="app.js"></script>
 <script>
